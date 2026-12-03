@@ -47,6 +47,17 @@ impl Coordinate {
     }
 }
 
+pub fn safe_coordinates(
+    coordinates: &[Coordinate],
+    max_row: usize,
+    max_col: usize,
+) -> Vec<&Coordinate> {
+    coordinates
+        .iter()
+        .filter(|c| c.row < max_row && c.col < max_col)
+        .collect()
+}
+
 pub fn check_adjacent<T, F>(grid: &[Vec<T>], coordinate: Coordinate, operation: F) -> usize
 where
     F: Fn(&T) -> bool + Copy,
