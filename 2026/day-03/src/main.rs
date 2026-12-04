@@ -12,8 +12,16 @@ fn build_square(top_left: Coordinate, shift: usize) -> Vec<Coordinate> {
     vec![top_left, top_right, bottom_left, bottom_right]
 }
 
-fn part1(grid: Vec<Vec<char>>) -> usize {
+fn check_square(square: &[Coordinate], grid: &[Vec<char>]) -> bool {
+    let size = grid.len(); // Assume grid is square
+
+    let safe_square = safe_coordinates(square, size, size);
+    safe_square.len() == 4 && safe_square.into_iter().all(|c| grid[c.row][c.col] == '#')
+}
+
+fn count_squares(grid: &[Vec<char>]) -> usize {
     let mut count = 0;
+
     for (row_num, row) in grid.iter().enumerate() {
         for (col_num, ch) in row.iter().enumerate() {
             if ch == &'#' {
@@ -23,10 +31,7 @@ fn part1(grid: Vec<Vec<char>>) -> usize {
                     if check == &'#' {
                         let shift = i + 1;
                         let square = build_square(top_left, shift);
-                        let safe_square = safe_coordinates(&square, grid.len(), row.len());
-                        if safe_square.len() == 4
-                            && safe_square.into_iter().all(|c| grid[c.row][c.col] == '#')
-                        {
+                        if check_square(&square, grid) {
                             count += 1;
                         }
                     }
@@ -38,16 +43,78 @@ fn part1(grid: Vec<Vec<char>>) -> usize {
     count
 }
 
+fn build_rotated_square(top_left: Coordinate, top_right: Coordinate) -> Vec<Coordinate> {
+    let mut square = vec![top_left];
+    square.push(top_right);
+
+    let row_offset = top_right.row - top_left.row;
+    let col_offset = top_right.col - top_left.col;
+
+    if top_left.col as isize - row_offset as isize >= 0 {
+        square.push(Coordinate::new(
+            top_left.row + col_offset,
+            top_left.col - row_offset,
+        ));
+    }
+
+    if top_right.col as isize - row_offset as isize >= 0 {
+        square.push(Coordinate::new(
+            top_right.row + col_offset,
+            top_right.col - row_offset,
+        ));
+    }
+
+    square
+}
+
+fn count_with_rotated_squares(grid: &[Vec<char>]) -> usize {
+    let mut count = 0;
+    let size = grid.len(); // Assuming input is a square
+
+    for (row_num, row) in grid.iter().enumerate() {
+        for (col_num, ch) in row.iter().enumerate() {
+            if ch == &'#' {
+                let top_left = Coordinate::new(row_num, col_num);
+                let mut r = row_num;
+
+                while r < size {
+                    let mut c = col_num + 1;
+                    while c < size {
+                        if grid[r][c] == '#' {
+                            let square = build_rotated_square(top_left, Coordinate::new(r, c));
+                            if check_square(&square, grid) {
+                                count += 1;
+                            }
+                        }
+                        c += 1;
+                    }
+                    r += 1;
+                }
+            }
+        }
+    }
+
+    count
+}
+fn part1(grid: &[Vec<char>]) -> usize {
+    count_squares(grid)
+}
+
+fn part2(grid: Vec<Vec<char>>) -> usize {
+    count_with_rotated_squares(&grid)
+}
+
 fn main() {
     let grid = parse_to_chars(&read_lines_from_file("input.txt"));
-    println!("Solution for part 1 is {}", part1(grid));
+    println!("Solution for part 1 is {}", part1(&grid));
+    println!("Solution for part 2 is {}", part2(grid));
 }
 
 #[cfg(test)]
 mod test {
     use rust_aoc_utils::grid::parse_to_chars;
 
-    use super::part1;
+    use super::{part1, part2};
 
     const EXAMPLE_1: [&str; 5] = ["#...#", ".....", ".....", ".....", "#...#"];
     const EXAMPLE_2: [&str; 5] = [".#..#", ".....", ".....", ".#..#", "....."];
@@ -58,10 +125,20 @@ mod test {
 
     #[test]
     fn solve_example_part1() {
-        assert_eq!(part1(parse_to_chars(&EXAMPLE_1.map(String::from))), 1);
-        assert_eq!(part1(parse_to_chars(&EXAMPLE_2.map(String::from))), 1);
-        assert_eq!(part1(parse_to_chars(&EXAMPLE_3.map(String::from))), 1);
-        assert_eq!(part1(parse_to_chars(&EXAMPLE_4.map(String::from))), 1);
-        assert_eq!(part1(parse_to_chars(&EXAMPLE_9.map(String::from))), 5);
+        assert_eq!(part1(&parse_to_chars(&EXAMPLE_1.map(String::from))), 1);
+        assert_eq!(part1(&parse_to_chars(&EXAMPLE_2.map(String::from))), 1);
+        assert_eq!(part1(&parse_to_chars(&EXAMPLE_3.map(String::from))), 1);
+        assert_eq!(part1(&parse_to_chars(&EXAMPLE_4.map(String::from))), 1);
+        assert_eq!(part1(&parse_to_chars(&EXAMPLE_9.map(String::from))), 5);
+    }
+
+    const EXAMPLE_PART2_1: [&str; 5] = [".#...", "....#", ".....", "#....", "...#."];
+    const EXAMPLE_PART2_2: [&str; 5] = ["..#..", ".....", "#...#", ".....", "..#.."];
+
+    #[test]
+    fn solve_example_part2() {
+        assert_eq!(part2(parse_to_chars(&EXAMPLE_1.map(String::from))), 1);
+        assert_eq!(part2(parse_to_chars(&EXAMPLE_PART2_1.map(String::from))), 1);
+        assert_eq!(part2(parse_to_chars(&EXAMPLE_PART2_2.map(String::from))), 1);
     }
 }
