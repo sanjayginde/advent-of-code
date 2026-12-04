@@ -1,0 +1,9 @@
+[package]
+name = "day-04"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rust-aoc-utils = { path = "../../rust-aoc-utils" }
+itertools = "0.15.0"
+rstest = "0.29.1"
