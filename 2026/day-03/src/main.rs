@@ -4,18 +4,53 @@ use rust_aoc_utils::{
     read_lines_from_file,
 };
 
-fn build_square(top_left: Coordinate, shift: usize) -> Vec<Coordinate> {
+type Square = [Coordinate; 4];
+
+fn build_square(top_left: Coordinate, shift: usize) -> Square {
     let top_right = Coordinate::new(top_left.row, top_left.col + shift);
     let bottom_left = Coordinate::new(top_left.row + shift, top_left.col);
     let bottom_right = Coordinate::new(top_left.row + shift, top_left.col + shift);
 
-    vec![top_left, top_right, bottom_left, bottom_right]
+    [top_left, top_right, bottom_left, bottom_right]
 }
 
-fn check_square(square: &[Coordinate], grid: &[Vec<char>]) -> bool {
+fn build_rotated_square(top_left: Coordinate, top_right: Coordinate) -> Option<Square> {
+    let mut coordinates = vec![top_left];
+    coordinates.push(top_right);
+
+    let row_offset = top_right.row - top_left.row;
+    let col_offset = top_right.col - top_left.col;
+
+    if top_left.col as isize - row_offset as isize >= 0 {
+        coordinates.push(Coordinate::new(
+            top_left.row + col_offset,
+            top_left.col - row_offset,
+        ));
+    }
+
+    if top_right.col as isize - row_offset as isize >= 0 {
+        coordinates.push(Coordinate::new(
+            top_right.row + col_offset,
+            top_right.col - row_offset,
+        ));
+    }
+
+    if coordinates.len() == 4 {
+        return Some([
+            coordinates[0],
+            coordinates[1],
+            coordinates[2],
+            coordinates[3],
+        ]);
+    }
+
+    None
+}
+
+fn check_square(square: Square, grid: &[Vec<char>]) -> bool {
     let size = grid.len(); // Assume grid is square
 
-    let safe_square = safe_coordinates(square, size, size);
+    let safe_square = safe_coordinates(&square, size, size);
     safe_square.len() == 4 && safe_square.into_iter().all(|c| grid[c.row][c.col] == '#')
 }
 
@@ -31,7 +66,7 @@ fn count_squares(grid: &[Vec<char>]) -> usize {
                     if check == &'#' {
                         let shift = i + 1;
                         let square = build_square(top_left, shift);
-                        if check_square(&square, grid) {
+                        if check_square(square, grid) {
                             count += 1;
                         }
                     }
@@ -41,30 +76,6 @@ fn count_squares(grid: &[Vec<char>]) -> usize {
     }
 
     count
-}
-
-fn build_rotated_square(top_left: Coordinate, top_right: Coordinate) -> Vec<Coordinate> {
-    let mut square = vec![top_left];
-    square.push(top_right);
-
-    let row_offset = top_right.row - top_left.row;
-    let col_offset = top_right.col - top_left.col;
-
-    if top_left.col as isize - row_offset as isize >= 0 {
-        square.push(Coordinate::new(
-            top_left.row + col_offset,
-            top_left.col - row_offset,
-        ));
-    }
-
-    if top_right.col as isize - row_offset as isize >= 0 {
-        square.push(Coordinate::new(
-            top_right.row + col_offset,
-            top_right.col - row_offset,
-        ));
-    }
-
-    square
 }
 
 fn count_with_rotated_squares(grid: &[Vec<char>]) -> usize {
@@ -80,12 +91,13 @@ fn count_with_rotated_squares(grid: &[Vec<char>]) -> usize {
                 while r < size {
                     let mut c = col_num + 1;
                     while c < size {
-                        if grid[r][c] == '#' {
-                            let square = build_rotated_square(top_left, Coordinate::new(r, c));
-                            if check_square(&square, grid) {
-                                count += 1;
-                            }
+                        if grid[r][c] == '#'
+                            && build_rotated_square(top_left, Coordinate::new(r, c))
+                                .is_some_and(|square| check_square(square, grid))
+                        {
+                            count += 1;
                         }
+
                         c += 1;
                     }
                     r += 1;
@@ -106,6 +118,7 @@ fn part2(grid: Vec<Vec<char>>) -> usize {
 
 fn main() {
     let grid = parse_to_chars(&read_lines_from_file("input.txt"));
+
     println!("Solution for part 1 is {}", part1(&grid));
     println!("Solution for part 2 is {}", part2(grid));
 }
