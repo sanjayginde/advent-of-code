@@ -124,13 +124,17 @@ pub fn part2(input: &str) -> usize {
         .collect();
 
     for first in starts {
-        add_numbers(&mut displays, vec![first], &buttons);
+        add_numbers_iterative(&mut displays, vec![first], &buttons);
     }
 
     displays.iter().sum()
 }
 
-pub fn add_numbers(numbers: &mut HashSet<usize>, sequence: Vec<&Button>, buttons: &[Button]) {
+pub fn add_numbers_iterative(
+    numbers: &mut HashSet<usize>,
+    sequence: Vec<&Button>,
+    buttons: &[Button],
+) {
     let mut pending = vec![sequence];
 
     while let Some(sequence) = pending.pop() {
@@ -138,15 +142,7 @@ pub fn add_numbers(numbers: &mut HashSet<usize>, sequence: Vec<&Button>, buttons
         screen.press_all(&sequence);
 
         let number = screen.display();
-        if number == 0 {
-            continue;
-        }
-
-        if number.to_string().len() > 4 {
-            continue;
-        }
-
-        if !numbers.insert(number) {
+        if number == 0 || number.to_string().len() > 4 || !numbers.insert(number) {
             continue;
         }
 
@@ -155,6 +151,26 @@ pub fn add_numbers(numbers: &mut HashSet<usize>, sequence: Vec<&Button>, buttons
             next.push(button);
             pending.push(next);
         }
+    }
+}
+
+pub fn add_numbers_recursive(
+    numbers: &mut HashSet<usize>,
+    sequence: Vec<&Button>,
+    buttons: &[Button],
+) {
+    let mut screen = Screen::default();
+    screen.press_all(&sequence);
+
+    let number = screen.display();
+    if number == 0 || number.to_string().len() > 4 || !numbers.insert(number) {
+        return;
+    }
+
+    for button in buttons.iter().rev() {
+        let mut next = sequence.clone();
+        next.push(button);
+        add_numbers_recursive(numbers, next, buttons);
     }
 }
 
@@ -196,36 +212,36 @@ mod test {
         assert_eq!(part2(INPUT), 35_332_647);
     }
 
-    // #[rstest]
-    // #[case("0", 0)]
-    // #[case("[9][oct][bksp]", 1)]
-    // #[case("[9][/2][/2]", 2)]
-    // #[case("[9][/2]", 4)]
-    // #[case("[9][oct][/2]", 5)]
-    // #[case("[9][*9][bksp]", 8)]
-    // #[case("[9]", 9)]
-    // #[case("[9][oct]", 11)]
-    // #[case("[9][oct][oct]", 13)]
-    // #[case("[9][/2][*9]", 36)]
-    // #[case("[9][*9][/2]", 40)]
-    // #[case("[9][9][/2]", 49)]
-    // #[case("[9][*9]", 81)]
-    // #[case("[9][*9][1->9]", 89)]
-    // #[case("[9][9]", 99)]
-    // #[case("[9][oct][9]", 119)]
-    // #[case("[9][*9][oct]", 121)]
-    // #[case("[9][9][oct]", 143)]
-    // #[case("[9][*9][*9]", 729)]
-    // #[case("[9][*9][9]", 819)]
-    // #[case("[9][9][*9]", 891)]
-    // #[case("[9][9][9]", 999)]
-    // fn test_press_all(#[case] input: &str, #[case] expected: usize) {
-    //     use crate::Screen;
+    #[rstest]
+    #[case("0", 0)]
+    #[case("[9][oct][bksp]", 1)]
+    #[case("[9][/2][/2]", 2)]
+    #[case("[9][/2]", 4)]
+    #[case("[9][oct][/2]", 5)]
+    #[case("[9][*9][bksp]", 8)]
+    #[case("[9]", 9)]
+    #[case("[9][oct]", 11)]
+    #[case("[9][oct][oct]", 13)]
+    #[case("[9][/2][*9]", 36)]
+    #[case("[9][*9][/2]", 40)]
+    #[case("[9][9][/2]", 49)]
+    #[case("[9][*9]", 81)]
+    #[case("[9][*9][1->9]", 89)]
+    #[case("[9][9]", 99)]
+    #[case("[9][oct][9]", 119)]
+    #[case("[9][*9][oct]", 121)]
+    #[case("[9][9][oct]", 143)]
+    #[case("[9][*9][*9]", 729)]
+    #[case("[9][*9][9]", 819)]
+    #[case("[9][9][*9]", 891)]
+    #[case("[9][9][9]", 999)]
+    fn test_press_all(#[case] input: &str, #[case] expected: usize) {
+        use crate::Screen;
 
-    //     let mut screen = Screen::default();
-    //     let buttons = parse(input);
-    //     let refs: Vec<_> = buttons.iter().collect();
-    //     screen.press_all(&refs);
-    //     assert_eq!(screen.display(), expected);
-    // }
+        let mut screen = Screen::default();
+        let buttons = parse(input);
+        let refs: Vec<_> = buttons.iter().collect();
+        screen.press_all(&refs);
+        assert_eq!(screen.display(), expected);
+    }
 }
