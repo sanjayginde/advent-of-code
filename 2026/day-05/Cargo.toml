@@ -6,5 +6,7 @@ edition = "2024"
 [dependencies]
 itertools = "0.15.0"
 regex = "1.13.2"
-rstest = "0.29.1"
 rust-aoc-utils = { path = "../../rust-aoc-utils" }
+
+[dev-dependencies]
+rstest = "0.29.1"
