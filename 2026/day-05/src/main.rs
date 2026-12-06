@@ -1,8 +1,6 @@
-#![allow(unused)]
-
 use std::collections::HashSet;
 
-use itertools::{Itertools, repeat_n};
+use itertools::Itertools;
 
 use regex::Regex;
 use rust_aoc_utils::read_lines_from_file;
@@ -62,8 +60,6 @@ pub enum Button {
 
 impl From<&str> for Button {
     fn from(value: &str) -> Self {
-        let replace_regex = Regex::new(r"(\d+)->(\d+)").unwrap();
-
         let first_ch = value.chars().nth(0);
         match first_ch {
             Some('*') => {
@@ -72,13 +68,14 @@ impl From<&str> for Button {
             Some('/') => Button::Divide(value.strip_prefix("/").unwrap().parse().expect("number")),
             Some('o') => Button::Octal,
             Some('b') => Button::Backspace,
-            Some('0'..='9') => match replace_regex.captures(value) {
+            Some('0'..='9') => match value.split_once("->") {
                 None => Button::Number(value.parse().unwrap()),
-                Some(capture) => Button::Replace {
-                    number: capture[1].parse::<usize>().expect("number to replace"),
-                    with: capture[2].parse::<usize>().expect("number to replace with"),
+                Some((number, with)) => Button::Replace {
+                    number: number.parse().expect("number to replace"),
+                    with: with.parse().expect("number to replace with"),
                 },
             },
+
             Some(_) => panic!("Can't parse Button from {value}"),
             None => panic!("Can't parse empty input into button"),
         }
@@ -118,8 +115,10 @@ pub fn part2(input: &str) -> usize {
     let starts: Vec<&Button> = buttons
         .iter()
         .filter(|&button| {
-            matches!(button, Button::Number(_))
-                || matches!(button, Button::Replace { number: _, with: _ })
+            matches!(
+                button,
+                Button::Number(_) | Button::Replace { number: _, with: _ }
+            )
         })
         .collect();
 
@@ -142,7 +141,7 @@ pub fn add_numbers_iterative(
         screen.press_all(&sequence);
 
         let number = screen.display();
-        if number == 0 || number.to_string().len() > 4 || !numbers.insert(number) {
+        if number == 0 || number > 9999 || !numbers.insert(number) {
             continue;
         }
 
@@ -163,7 +162,7 @@ pub fn add_numbers_recursive(
     screen.press_all(&sequence);
 
     let number = screen.display();
-    if number == 0 || number.to_string().len() > 4 || !numbers.insert(number) {
+    if number == 0 || number > 9999 || !numbers.insert(number) {
         return;
     }
 
