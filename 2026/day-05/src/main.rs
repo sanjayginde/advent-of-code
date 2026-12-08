@@ -5,49 +5,6 @@ use itertools::Itertools;
 use regex::Regex;
 use rust_aoc_utils::read_lines_from_file;
 
-#[derive(Debug, Default)]
-pub struct Screen {
-    display: usize,
-}
-
-impl Screen {
-    pub fn display(&self) -> usize {
-        self.display
-    }
-
-    pub fn press_all(&mut self, buttons: &[&Button]) {
-        for button in buttons {
-            self.press(button);
-        }
-    }
-
-    pub fn press(&mut self, button: &Button) {
-        match button {
-            Button::Number(n) => self.display = self.display * 10 + n,
-            Button::Multiply(n) => self.display *= n,
-            Button::Divide(n) => self.display /= n, // Rust will truncate, effectively rounding down
-            Button::Replace { number, with } => {
-                if self.display == 0 {
-                    self.display = *with;
-                } else {
-                    self.display = self
-                        .display
-                        .to_string()
-                        .replace(&number.to_string(), &with.to_string())
-                        .parse()
-                        .expect("Failed replace {number} with {with} for {self.display}")
-                }
-            }
-            Button::Octal => {
-                self.display = format!("{:o}", self.display)
-                    .parse()
-                    .expect("Error converting {self.display} to octal")
-            }
-            Button::Backspace => self.display /= 10,
-        }
-    }
-}
-
 #[derive(Debug, Clone)]
 pub enum Button {
     Number(usize),
@@ -56,6 +13,31 @@ pub enum Button {
     Replace { number: usize, with: usize },
     Octal,
     Backspace,
+}
+
+impl Button {
+    pub fn press(&self, display: usize) -> usize {
+        match self {
+            Button::Number(n) => display * 10 + n,
+            Button::Multiply(n) => display * n,
+            Button::Divide(n) => display / n, // Rust will truncate, effectively rounding down
+            Button::Replace { number, with } => {
+                if display == 0 {
+                    *with
+                } else {
+                    display
+                        .to_string()
+                        .replace(&number.to_string(), &with.to_string())
+                        .parse()
+                        .expect("Failed replace {number} with {with} for {self.display}")
+                }
+            }
+            Button::Octal => format!("{:o}", display)
+                .parse()
+                .expect("Error converting {self.display} to octal"),
+            Button::Backspace => display / 10,
+        }
+    }
 }
 
 impl From<&str> for Button {
@@ -99,9 +81,12 @@ pub fn part1(input: &str) -> usize {
             buttons.iter().cartesian_product(buttons.iter()).collect();
 
         for (second, third) in sequences {
-            let mut screen = Screen::default();
-            screen.press_all(&[first, second, third]);
-            displays.insert(screen.display());
+            let mut display = 0;
+            for button in [first, second, third] {
+                display = button.press(display);
+            }
+
+            displays.insert(display);
         }
     }
 
@@ -137,11 +122,12 @@ pub fn add_numbers_iterative(
     let mut pending = vec![sequence];
 
     while let Some(sequence) = pending.pop() {
-        let mut screen = Screen::default();
-        screen.press_all(&sequence);
+        let mut display = 0;
+        for button in &sequence {
+            display = button.press(display);
+        }
 
-        let number = screen.display();
-        if number == 0 || number > 9999 || !numbers.insert(number) {
+        if display == 0 || display > 9999 || !numbers.insert(display) {
             continue;
         }
 
@@ -158,11 +144,12 @@ pub fn add_numbers_recursive(
     sequence: Vec<&Button>,
     buttons: &[Button],
 ) {
-    let mut screen = Screen::default();
-    screen.press_all(&sequence);
+    let mut display = 0;
+    for button in &sequence {
+        display = button.press(display);
+    }
 
-    let number = screen.display();
-    if number == 0 || number > 9999 || !numbers.insert(number) {
+    if display == 0 || display > 9999 || !numbers.insert(display) {
         return;
     }
 
@@ -235,12 +222,13 @@ mod test {
     #[case("[9][9][*9]", 891)]
     #[case("[9][9][9]", 999)]
     fn test_press_all(#[case] input: &str, #[case] expected: usize) {
-        use crate::Screen;
-
-        let mut screen = Screen::default();
         let buttons = parse(input);
-        let refs: Vec<_> = buttons.iter().collect();
-        screen.press_all(&refs);
-        assert_eq!(screen.display(), expected);
+
+        let mut display = 0;
+        for button in &buttons {
+            display = button.press(display);
+        }
+
+        assert_eq!(display, expected);
     }
 }
