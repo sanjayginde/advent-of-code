@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use regex::Regex;
 use rust_aoc_utils::read_lines_from_file;
@@ -7,44 +7,75 @@ fn main() {
     let instructions = parse(&read_lines_from_file("input.txt"));
 
     println!("The solution to part 1 is {:?}", part_1(&instructions));
-    //
+    println!("The solution to part 2 is {:?}", part_2(&instructions));
 }
 
 type Coordinates = (isize, isize);
 
-type Instructions = HashMap<String, Instr>;
+type Instructions = HashMap<String, Vec<Instr>>;
 
-#[derive(Debug)]
+#[derive(Debug, Hash)]
 pub enum Instr {
     At(isize, isize),
     From(isize, isize, String),
     Between(String, String),
+    // In Instr
+    Reflect { midpoint: String, known: String },
 }
 
-pub fn part_1(instrs: &Instructions) -> Coordinates {
-    find_coordinates("SHOVEL", instrs)
+pub fn part_1(instructions: &Instructions) -> Option<Coordinates> {
+    let mut visited = HashSet::new();
+    find_coordinates("SHOVEL", instructions, &mut visited)
 }
 
-pub fn find_coordinates(location: &str, instructions: &Instructions) -> Coordinates {
-    let instr = instructions
-        .get(location)
-        .expect("Couldn't find a SHOVEL instruction");
+pub fn part_2(instructions: &Instructions) -> Option<Coordinates> {
+    println!(
+        "WR: {:?}",
+        find_coordinates("WR", instructions, &mut HashSet::new())
+    );
+    println!(
+        "KC: {:?}",
+        find_coordinates("KC", instructions, &mut HashSet::new())
+    );
 
-    match instr {
-        Instr::At(x, y) => (*x, *y),
+    let instrs = instructions.get("KC")?;
+    println!("instrs: {:?}", instrs);
+
+    let mut visited = HashSet::new();
+    find_coordinates("X", instructions, &mut visited)
+}
+
+pub fn find_coordinates<'a>(
+    location: &'a str,
+    instructions: &'a HashMap<String, Vec<Instr>>,
+    visiting: &mut HashSet<&'a str>,
+) -> Option<Coordinates> {
+    let instrs = instructions.get(location)?;
+
+    if !visiting.insert(location) {
+        return None;
+    }
+
+    let result = instrs.iter().find_map(|instr| match instr {
+        Instr::At(x, y) => Some((*x, *y)),
         Instr::From(dx, dy, target) => {
-            let c = find_coordinates(target, instructions);
-            (c.0 + dx, c.1 + dy)
+            let (x, y) = find_coordinates(target, instructions, visiting)?;
+            Some((x + *dx, y + *dy))
         }
         Instr::Between(a, b) => {
-            let loc_1 = find_coordinates(a, instructions);
-            let loc_2 = find_coordinates(b, instructions);
-
-            let x = (loc_1.0 + loc_2.0) / 2;
-            let y = (loc_1.1 + loc_2.1) / 2;
-            (x, y)
+            let (ax, ay) = find_coordinates(a, instructions, visiting)?;
+            let (bx, by) = find_coordinates(b, instructions, visiting)?;
+            Some(((ax + bx) / 2, (ay + by) / 2))
         }
-    }
+        Instr::Reflect { midpoint, known } => {
+            let (mx, my) = find_coordinates(midpoint, instructions, visiting)?;
+            let (x, y) = find_coordinates(known, instructions, visiting)?;
+            Some((2 * mx - x, 2 * my - y))
+        }
+    });
+
+    visiting.remove(location);
+    result
 }
 
 pub fn parse(lines: &[String]) -> Instructions {
@@ -52,34 +83,52 @@ pub fn parse(lines: &[String]) -> Instructions {
     let at_regex = Regex::new(r"([A-Z]+) is at ([\d]+),([\d]+)").unwrap();
     let from_regex = Regex::new(r"([A-Z]+) is ([+-]?[\d]+),([+-]?[\d]+) from ([A-Z]+)").unwrap();
 
-    let mut result = HashMap::new();
+    let mut result = Instructions::new();
     for line in lines {
         if let Some(captures) = between_regex.captures(line) {
             let (_, [loc, a, b]) = captures.extract();
-            result.insert(loc.into(), Instr::Between(a.into(), b.into()));
+            result
+                .entry(loc.into())
+                .or_default()
+                .push(Instr::Between(a.into(), b.into()));
+
+            result.entry(a.into()).or_default().push(Instr::Reflect {
+                midpoint: loc.into(),
+                known: b.into(),
+            });
+
+            result.entry(b.into()).or_default().push(Instr::Reflect {
+                midpoint: loc.into(),
+                known: a.into(),
+            });
         } else if let Some(captures) = at_regex.captures(line) {
             let (_, [loc, x, y]) = captures.extract();
-            result.insert(
-                loc.into(),
-                Instr::At(
-                    x.to_string().parse().expect("Expect usize for x, got {x}"),
-                    y.to_string().parse().expect("Expect usize for y, got {y}"),
-                ),
-            );
+
+            result.entry(loc.into()).or_default().push(Instr::At(
+                x.to_string().parse().expect("Expect usize for x, got {x}"),
+                y.to_string().parse().expect("Expect usize for y, got {y}"),
+            ));
         } else if let Some(captures) = from_regex.captures(line) {
-            let (_, [loc, dx, dy, target]) = captures.extract();
-            result.insert(
-                loc.into(),
-                Instr::From(
-                    dx.to_string()
-                        .parse()
-                        .expect("Expect isize for dx, got {ex}"),
-                    dy.to_string()
-                        .parse()
-                        .expect("Expect isize for dy, got {dy}"),
-                    target.into(),
-                ),
-            );
+            let (_, [loc, dx_str, dy_str, target]) = captures.extract();
+
+            let dx = dx_str
+                .to_string()
+                .parse()
+                .expect("Expect isize for dx, got {ex}");
+            let dy = dy_str
+                .to_string()
+                .parse()
+                .expect("Expect isize for dy, got {dy}");
+
+            result
+                .entry(loc.into())
+                .or_default()
+                .push(Instr::From(dx, dy, target.into()));
+
+            result
+                .entry(target.into())
+                .or_default()
+                .push(Instr::From(-dx, -dy, loc.to_owned()));
         } else {
             panic!("Unrecognized line: {line}");
         }
@@ -108,6 +157,6 @@ mod test {
         let lines: Vec<_> = EXAMPLE.iter().map(ToString::to_string).collect();
         let instructions = parse(&lines);
 
-        assert_eq!(part_1(&instructions), (10185, 13797))
+        assert_eq!(part_1(&instructions), Some((10185, 13797)))
     }
 }
